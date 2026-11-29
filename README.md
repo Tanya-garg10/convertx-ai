@@ -6,8 +6,6 @@
 [![Flagsmith](https://img.shields.io/badge/Flagsmith-Experimentation-blue)](https://www.flagsmith.com)
 [![Gemini](https://img.shields.io/badge/Gemini-AI%20Insights-4285F4)](https://ai.google.dev)
 
----
-
 ## 1. Introduction
 
 ConvertX AI is an AI-powered e-commerce conversion optimization platform that uses real Flagsmith Experimentation to test checkout experiences, capture verified visitor exposures and conversions, visualize funnel performance, and generate actionable friction insights via Google Gemini.
@@ -134,7 +132,3 @@ Visit `http://localhost:3000`.
 npm run build
 npm run start
 ```
-
-## 15. Repository
-
-Source: [github.com/Tanya-garg10/convertx-ai](https://github.com/Tanya-garg10/convertx-ai)
