@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: convertx-ai
+    runtime: node
+    plan: free
+    buildCommand: npm install --legacy-peer-deps && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: VITE_FLAGSMITH_ENVIRONMENT_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FLAGSMITH_ORG_API_TOKEN
+        sync: false
+      - key: FLAGSMITH_PROJECT_ID
+        sync: false
+      - key: FLAGSMITH_ENVIRONMENT_ID
+        sync: false
+      - key: APP_URL
+        sync: false
+    healthCheckPath: /api/config
