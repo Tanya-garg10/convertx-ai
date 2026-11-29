@@ -1,0 +1,106 @@
+import type { AnalyticsSummary, ExperimentEventRecord } from '../types/experiment';
+
+const DEMO_TIMESTAMPS = [
+  '10:00',
+  '10:30',
+  '11:00',
+  '11:30',
+  '12:00',
+  '12:30',
+  '13:00',
+  '13:30',
+];
+
+const DEMO_RECENT_EVENTS: ExperimentEventRecord[] = [
+  {
+    id: 'sample-1',
+    visitorId: 'sample-visitor-84a1b9c2',
+    variant: 'compact',
+    eventType: 'checkout_completed',
+    mode: 'local_preview',
+    timestamp: '2026-11-28T13:24:00.000Z',
+    metadata: { orderValue: 2499, fieldsCount: 3, checkoutType: 'guest' },
+  },
+  {
+    id: 'sample-2',
+    visitorId: 'sample-visitor-39d2e7a4',
+    variant: 'standard',
+    eventType: 'checkout_abandoned',
+    mode: 'local_preview',
+    timestamp: '2026-11-28T13:18:00.000Z',
+    metadata: { fieldsCount: 6, checkoutType: 'account_required' },
+  },
+  {
+    id: 'sample-3',
+    visitorId: 'sample-visitor-71c8f012',
+    variant: 'compact',
+    eventType: 'checkout_completed',
+    mode: 'local_preview',
+    timestamp: '2026-11-28T13:09:00.000Z',
+    metadata: { orderValue: 2499, fieldsCount: 3, checkoutType: 'guest' },
+  },
+  {
+    id: 'sample-4',
+    visitorId: 'sample-visitor-52b9a6e1',
+    variant: 'standard',
+    eventType: 'checkout_completed',
+    mode: 'local_preview',
+    timestamp: '2026-11-28T12:55:00.000Z',
+    metadata: { orderValue: 2499, fieldsCount: 6, checkoutType: 'account_required' },
+  },
+  {
+    id: 'sample-5',
+    visitorId: 'sample-visitor-19f4c3d8',
+    variant: 'compact',
+    eventType: 'checkout_started',
+    mode: 'local_preview',
+    timestamp: '2026-11-28T12:41:00.000Z',
+    metadata: { fieldsCount: 3, checkoutType: 'guest' },
+  },
+];
+
+// Explicitly labelled Sample Benchmark Dataset for demonstration & UI inspection.
+// Never merged into live Flagsmith traffic unless explicitly selected.
+export const SAMPLE_BENCHMARK_SUMMARY: AnalyticsSummary = {
+  totalExposures: 240,
+  totalStarts: 189,
+  totalCompletions: 121,
+  totalAbandonments: 68,
+  overallConversionRate: 50.42,
+  relativeLiftPercent: 37.3,
+  winProbability: null,
+  leadingVariant: 'compact',
+  standard: {
+    variant: 'standard',
+    label: 'Variant A — Standard',
+    fieldsCount: 6,
+    exposures: 120,
+    starts: 88,
+    completions: 51,
+    abandonments: 37,
+    completionRate: 42.5,
+    startToCompleteRate: 57.95,
+  },
+  compact: {
+    variant: 'compact',
+    label: 'Variant B — Compact',
+    fieldsCount: 3,
+    exposures: 120,
+    starts: 101,
+    completions: 70,
+    abandonments: 31,
+    completionRate: 58.33,
+    startToCompleteRate: 69.31,
+  },
+  timeline: [
+    { bucket: DEMO_TIMESTAMPS[0], standardExposures: 14, compactExposures: 15, standardStarts: 9, standardCompletions: 5, compactStarts: 11, compactCompletions: 8 },
+    { bucket: DEMO_TIMESTAMPS[1], standardExposures: 15, compactExposures: 14, standardStarts: 11, standardCompletions: 6, compactStarts: 12, compactCompletions: 8 },
+    { bucket: DEMO_TIMESTAMPS[2], standardExposures: 14, compactExposures: 16, standardStarts: 10, standardCompletions: 6, compactStarts: 13, compactCompletions: 9 },
+    { bucket: DEMO_TIMESTAMPS[3], standardExposures: 16, compactExposures: 15, standardStarts: 12, standardCompletions: 7, compactStarts: 14, compactCompletions: 10 },
+    { bucket: DEMO_TIMESTAMPS[4], standardExposures: 15, compactExposures: 15, standardStarts: 11, standardCompletions: 6, compactStarts: 12, compactCompletions: 9 },
+    { bucket: DEMO_TIMESTAMPS[5], standardExposures: 15, compactExposures: 16, standardStarts: 12, standardCompletions: 7, compactStarts: 13, compactCompletions: 9 },
+    { bucket: DEMO_TIMESTAMPS[6], standardExposures: 16, compactExposures: 14, standardStarts: 11, standardCompletions: 7, compactStarts: 13, compactCompletions: 8 },
+    { bucket: DEMO_TIMESTAMPS[7], standardExposures: 15, compactExposures: 15, standardStarts: 12, standardCompletions: 7, compactStarts: 13, compactCompletions: 9 },
+  ],
+  recentEvents: DEMO_RECENT_EVENTS,
+};
