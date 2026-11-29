@@ -75,12 +75,38 @@ export interface AIInsightResult {
   datasetScope: string;
 }
 
+export interface FlagsmithManagementConfig {
+  configured: boolean;
+  orgTokenConfigured: boolean;
+  projectIdConfigured: boolean;
+  environmentIdConfigured: boolean;
+}
+
 export interface ClientConfig {
   flagsmithEnvironmentKey: string;
   geminiConfigured: boolean;
+  flagsmithManagement?: FlagsmithManagementConfig;
   flagKey: string;
   experimentName: string;
   primaryMetricEvent: string;
+}
+
+/** Loose shape returned by GET /api/flagsmith/management (documented Flagsmith Management API). */
+export interface FlagsmithManagementReport {
+  configured: boolean;
+  ok?: boolean;
+  checkedAt?: string;
+  missing?: { orgToken: boolean; projectId: boolean; environmentId: boolean };
+  environment?: { id?: unknown; name?: unknown; apiKeyPreview?: string | null };
+  experiments?: unknown;
+  experimentResults?: unknown;
+  experimentExposures?: unknown;
+  metrics?: unknown;
+  featureStates?: unknown;
+  warehouseConnections?: unknown;
+  segments?: unknown;
+  environments?: unknown;
+  errors?: Record<string, string>;
 }
 
 export interface ToastMessage {

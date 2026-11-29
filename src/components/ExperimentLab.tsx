@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
+import { useFlags } from '@flagsmith/flagsmith/react';
+import type { IFlagsmithFeature } from '@flagsmith/flagsmith/types';
 import { ArrowRight, Check, Copy, ExternalLink, Play, AlertCircle } from 'lucide-react';
 import {
   runSimulatedFlagsmithTraffic,
   type SimulatedRunReport,
 } from '../lib/flagsmithClient';
+import { FLAG_KEYS, isFeatureFlagEnabled } from '../lib/flagsConfig';
 import type {
   AnalyticsSummary,
   CheckoutVariant,
@@ -48,6 +51,15 @@ export const ExperimentLab: React.FC<ExperimentLabProps> = ({
   onNotify,
 }) => {
   const [copied, setCopied] = useState(false);
+
+  // demo_traffic_simulator_enabled — real Flagsmith release flag
+  const featureFlags = useFlags([FLAG_KEYS.DEMO_TRAFFIC_SIMULATOR_ENABLED]) as unknown as Record<
+    string,
+    IFlagsmithFeature
+  >;
+  const simulatorEnabled = isFeatureFlagEnabled(
+    featureFlags[FLAG_KEYS.DEMO_TRAFFIC_SIMULATOR_ENABLED]
+  );
 
   // Simulated Traffic Runner state
   const [simCount, setSimCount] = useState(8);
@@ -248,7 +260,7 @@ export const ExperimentLab: React.FC<ExperimentLabProps> = ({
           <button
             type="button"
             onClick={handleRunSimulation}
-            disabled={!flagsmithConnected || isSimulating}
+            disabled={!flagsmithConnected || !simulatorEnabled || isSimulating}
             className="px-4 py-2.5 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
           >
             <Play className="w-4 h-4" />
@@ -258,7 +270,16 @@ export const ExperimentLab: React.FC<ExperimentLabProps> = ({
           </button>
         </div>
 
-        {!flagsmithConnected ? (
+        {!simulatorEnabled ? (
+          <div className="flex items-start gap-2.5 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+            <AlertCircle className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+            <span>
+              The simulated traffic runner is disabled by the Flagsmith feature flag{' '}
+              <span className="font-mono">demo_traffic_simulator_enabled</span>. Enable it in
+              Flagsmith to generate simulated experiment visitors.
+            </span>
+          </div>
+        ) : !flagsmithConnected ? (
           <div className="flex items-start gap-2.5 p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-slate-700">
             <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             <span>

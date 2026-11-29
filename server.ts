@@ -18,9 +18,13 @@ import type {
 dotenv.config({ path: '.env.local' });
 dotenv.config();
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const EVENTS_FILE = path.join(DATA_DIR, 'experiment-events.json');
+
+const FLAGSMITH_API_BASE = 'https://api.flagsmith.com/api/v1';
+const FLAGSMITH_EDGE_BASE = 'https://edge.api.flagsmith.com/api/v1';
+const UPSTREAM_TIMEOUT_MS = 8000;
 
 const VALID_VARIANTS = new Set<CheckoutVariant>(['standard', 'compact']);
 const VALID_EVENTS = new Set<ExperimentEventType>([
@@ -194,6 +198,54 @@ function isGeminiConfigured(): boolean {
   return Boolean(key && key !== 'MY_GEMINI_API_KEY');
 }
 
+function getFlagsmithOrgToken(): string {
+  return (process.env.FLAGSMITH_ORG_API_TOKEN || '').trim();
+}
+
+function getFlagsmithProjectId(): string {
+  return (process.env.FLAGSMITH_PROJECT_ID || '').trim();
+}
+
+function getFlagsmithEnvironmentId(): string {
+  return (
+    process.env.FLAGSMITH_ENVIRONMENT_ID ||
+    process.env.FLAGSMITH_ENVIRONMENT_KEY ||
+    ''
+  ).trim();
+}
+
+function isFlagsmithManagementConfigured(): boolean {
+  return Boolean(
+    getFlagsmithOrgToken() && getFlagsmithProjectId() && getFlagsmithEnvironmentId()
+  );
+}
+
+async function fetchJsonUpstream(url: string, init?: RequestInit): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const text = await res.text();
+    let body: unknown = null;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = { raw: text.slice(0, 500) };
+    }
+    return { ok: res.ok, status: res.status, body };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function summarizeApiResult(result: unknown): Record<string, unknown> {
+  if (result && typeof result === 'object' && 'ok' in (result as Record<string, unknown>)) {
+    const r = result as { ok: boolean; status: number; body: unknown };
+    return { ok: r.ok, status: r.status, data: r.body };
+  }
+  return { ok: false, status: 0, data: result };
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '256kb' }));
@@ -202,10 +254,183 @@ async function startServer() {
     res.json({
       flagsmithEnvironmentKey: getFlagsmithClientKey(),
       geminiConfigured: isGeminiConfigured(),
+      flagsmithManagement: {
+        configured: isFlagsmithManagementConfigured(),
+        orgTokenConfigured: Boolean(getFlagsmithOrgToken()),
+        projectIdConfigured: Boolean(getFlagsmithProjectId()),
+        environmentIdConfigured: Boolean(getFlagsmithEnvironmentId()),
+      },
       flagKey: 'checkout_layout',
       experimentName: 'Checkout Friction Optimization',
       primaryMetricEvent: 'checkout_completed',
     });
+  });
+
+  /**
+   * Public Flags API proxy (documented): GET /api/v1/flags/?environment_key=...
+   * Uses only the public client-side environment key — never the org token.
+   */
+  app.get('/api/flagsmith/flags', async (req: Request, res: Response) => {
+    const environmentKey = getFlagsmithClientKey();
+    if (!environmentKey) {
+      res.status(503).json({ error: 'FLAGSMITH_ENVIRONMENT_KEY_MISSING' });
+      return;
+    }
+    const identifier = typeof req.query.identifier === 'string' ? req.query.identifier : '';
+    const params = new URLSearchParams({ environment_key: environmentKey });
+    if (identifier) params.set('identifier', identifier.slice(0, 128));
+
+    try {
+      const result = await fetchJsonUpstream(`${FLAGSMITH_EDGE_BASE}/flags/?${params.toString()}`);
+      res.status(200).json(summarizeApiResult(result));
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        status: 0,
+        error: err instanceof Error ? err.message : 'Flags API request failed',
+      });
+    }
+  });
+
+  /**
+   * Management API status probe (documented endpoints only):
+   *   GET /api/v1/projects/{id}/environments/
+   *   GET /api/v1/environments/{api_key}/experiments/
+   *   GET /api/v1/environments/{api_key}/experiments/{id}/results/
+   *   GET /api/v1/environments/{api_key}/experiments/{id}/exposures/
+   *   GET /api/v1/environments/{api_key}/experiment-metrics/
+   *   GET /api/v1/environments/{api_key}/featurestates/
+   *   GET /api/v1/environments/{api_key}/warehouse-connections/
+   *   GET /api/v1/projects/{id}/segments/
+   * The org token stays server-side and is never returned to the client.
+   */
+  app.get('/api/flagsmith/management', async (_req: Request, res: Response) => {
+    const orgToken = getFlagsmithOrgToken();
+    const projectId = getFlagsmithProjectId();
+    const environmentId = getFlagsmithEnvironmentId();
+
+    if (!orgToken || !projectId || !environmentId) {
+      res.json({
+        configured: false,
+        missing: {
+          orgToken: !orgToken,
+          projectId: !projectId,
+          environmentId: !environmentId,
+        },
+        checkedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    const authHeaders = { Authorization: `Token ${orgToken}` };
+    const errors: Record<string, string> = {};
+    const out: Record<string, unknown> = {
+      configured: true,
+      checkedAt: new Date().toISOString(),
+    };
+
+    try {
+      // 1. Resolve the environment API key for the configured project.
+      const envsResult = (await fetchJsonUpstream(
+        `${FLAGSMITH_API_BASE}/projects/${encodeURIComponent(projectId)}/environments/`,
+        { headers: authHeaders }
+      )) as { ok: boolean; status: number; body: unknown };
+
+      if (!envsResult.ok) {
+        errors.environments = `HTTP ${envsResult.status}`;
+        res.json({ ...out, ok: false, errors });
+        return;
+      }
+
+      const envList = Array.isArray(envsResult.body) ? envsResult.body : [];
+      const envObj = (envList as Array<Record<string, unknown>>).find((e) => {
+        const id = String(e.id ?? '');
+        const apiKey = String(e.api_key ?? '');
+        const name = String(e.name ?? '').toLowerCase();
+        const target = environmentId.toLowerCase();
+        return (
+          id === environmentId ||
+          apiKey === environmentId ||
+          name === target ||
+          apiKey.startsWith(environmentId)
+        );
+      }) as Record<string, unknown> | undefined;
+
+      if (!envObj) {
+        errors.environment = `Environment '${environmentId}' not found in project ${projectId}.`;
+        res.json({ ...out, ok: false, errors, environments: envList.length });
+        return;
+      }
+
+      const envApiKey = String(envObj.api_key ?? '');
+      out.environment = {
+        id: envObj.id,
+        name: envObj.name,
+        apiKeyPreview: envApiKey ? `${envApiKey.slice(0, 6)}…` : null,
+      };
+
+      const envBase = `${FLAGSMITH_API_BASE}/environments/${encodeURIComponent(envApiKey)}`;
+
+      // 2. Parallel documented GETs.
+      const [experiments, metrics, featureStates, warehouse, segments] = await Promise.all([
+        fetchJsonUpstream(`${envBase}/experiments/`, { headers: authHeaders }),
+        fetchJsonUpstream(`${envBase}/experiment-metrics/`, { headers: authHeaders }),
+        fetchJsonUpstream(`${envBase}/featurestates/`, { headers: authHeaders }),
+        fetchJsonUpstream(`${envBase}/warehouse-connections/`, { headers: authHeaders }),
+        fetchJsonUpstream(
+          `${FLAGSMITH_API_BASE}/projects/${encodeURIComponent(projectId)}/segments/`,
+          { headers: authHeaders }
+        ),
+      ]);
+
+      const experimentsBody = (experiments as { body?: unknown }).body;
+      const experimentList = Array.isArray(experimentsBody) ? experimentsBody : [];
+      out.experiments = experimentList;
+      out.metrics = (metrics as { body?: unknown }).body ?? null;
+      out.featureStates = (featureStates as { body?: unknown }).body ?? null;
+      out.warehouseConnections = (warehouse as { body?: unknown }).body ?? null;
+      out.segments = (segments as { body?: unknown }).body ?? null;
+
+      for (const [name, r] of Object.entries({
+        experiments,
+        metrics,
+        featureStates,
+        warehouse,
+        segments,
+      })) {
+        const rr = r as { ok: boolean; status: number };
+        if (!rr.ok) errors[name] = `HTTP ${rr.status}`;
+      }
+
+      // 3. Results + exposures for the first listed experiment (documented endpoints).
+      const firstExperiment = experimentList[0] as Record<string, unknown> | undefined;
+      if (firstExperiment?.id !== undefined) {
+        const expId = encodeURIComponent(String(firstExperiment.id));
+        const [results, exposures] = await Promise.all([
+          fetchJsonUpstream(`${envBase}/experiments/${expId}/results/`, {
+            headers: authHeaders,
+          }),
+          fetchJsonUpstream(`${envBase}/experiments/${expId}/exposures/`, {
+            headers: authHeaders,
+          }),
+        ]);
+        out.experimentResults = (results as { body?: unknown }).body ?? null;
+        out.experimentExposures = (exposures as { body?: unknown }).body ?? null;
+        for (const [name, r] of Object.entries({ results, exposures })) {
+          const rr = r as { ok: boolean; status: number };
+          if (!rr.ok) errors[`experiment_${name}`] = `HTTP ${rr.status}`;
+        }
+      } else {
+        out.experimentResults = null;
+        out.experimentExposures = null;
+        errors.experimentResults = 'No experiments found in this environment.';
+      }
+
+      res.json({ ...out, ok: Object.keys(errors).length === 0, errors });
+    } catch (err) {
+      errors.request = err instanceof Error ? err.message : 'Management API request failed';
+      res.json({ ...out, ok: false, errors });
+    }
   });
 
   app.get('/api/events', (req: Request, res: Response) => {

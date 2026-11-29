@@ -8,6 +8,7 @@ import {
   rotateVisitorId,
 } from './lib/flagsmithClient';
 import { SAMPLE_BENCHMARK_SUMMARY } from './data/sampleDemoData';
+import { syncVisitorTraitsToFlagsmith } from './lib/flagsConfig';
 import type {
   AnalyticsSummary,
   CheckoutVariant,
@@ -26,6 +27,7 @@ import { AnalyticsView } from './components/AnalyticsView';
 import { AIInsightsPanel } from './components/AIInsightsPanel';
 import { ExperimentHistory } from './components/ExperimentHistory';
 import { SettingsView } from './components/SettingsView';
+import { IntegrationCenter } from './components/IntegrationCenter';
 import { ToastContainer } from './components/ToastContainer';
 
 const EMPTY_SUMMARY: AnalyticsSummary = {
@@ -153,6 +155,11 @@ export default function App() {
 
       if (resolvedKey) {
         const result = await initializeFlagsmithSdk(resolvedKey, visitorId);
+        if (result.ok) {
+          // Push segment-targeting traits (customer_type, is_internal_tester,
+          // device_type, order_count) so Flagsmith Segments can evaluate rules.
+          await syncVisitorTraitsToFlagsmith();
+        }
         if (active) {
           setFlagsmithConnected(result.ok);
           setFlagsmithError(result.error ?? null);
@@ -297,6 +304,19 @@ export default function App() {
             summary={activeSummary}
             flagsmithConnected={flagsmithConnected}
             onNavigate={setRoute}
+          />
+        )}
+        {route === 'integration' && (
+          <IntegrationCenter
+            config={config}
+            flagsmithConnected={flagsmithConnected}
+            flagsmithError={flagsmithError}
+            visitorId={visitorId}
+            summary={activeSummary}
+            countsByMode={countsByMode}
+            dataScope={dataScope}
+            onNavigate={setRoute}
+            onNotify={pushToast}
           />
         )}
         {route === 'settings' && (

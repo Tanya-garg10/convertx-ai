@@ -10,6 +10,7 @@ import {
   Sparkles,
   X,
   ArrowLeft,
+  Blocks,
 } from 'lucide-react';
 import type { AppRoute } from './LandingPage';
 
@@ -27,6 +28,7 @@ const NAV_ITEMS: { id: AppRoute; label: string; icon: React.FC<{ className?: str
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   { id: 'insights', label: 'AI Insights', icon: Sparkles },
   { id: 'history', label: 'Experiment History', icon: Clock },
+  { id: 'integration', label: 'Flagsmith Center', icon: Blocks },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -38,6 +40,7 @@ const ROUTE_TITLES: Record<AppRoute, string> = {
   analytics: 'Analytics',
   insights: 'AI Insights',
   history: 'Experiment History',
+  integration: 'Flagsmith Integration Center',
   settings: 'Settings',
 };
 

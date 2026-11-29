@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
+import { useFlags } from '@flagsmith/flagsmith/react';
+import type { IFlagsmithFeature } from '@flagsmith/flagsmith/types';
 import { AlertCircle, CheckCircle2, Sparkles } from 'lucide-react';
+import { FLAG_KEYS, isFeatureFlagEnabled } from '../lib/flagsConfig';
 import type { AIInsightResult, AnalyticsSummary, DataScope } from '../types/experiment';
 
 interface AIInsightsPanelProps {
@@ -25,6 +28,13 @@ export const AIInsightsPanel: React.FC<AIInsightsPanelProps> = ({
   const [insight, setInsight] = useState<AIInsightResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // ai_insights_enabled — real Flagsmith release flag gating Gemini analysis
+  const featureFlags = useFlags([FLAG_KEYS.AI_INSIGHTS_ENABLED]) as unknown as Record<
+    string,
+    IFlagsmithFeature
+  >;
+  const aiInsightsEnabled = isFeatureFlagEnabled(featureFlags[FLAG_KEYS.AI_INSIGHTS_ENABLED]);
 
   const handleAnalyze = async () => {
     setIsAnalyzing(true);
@@ -99,7 +109,7 @@ export const AIInsightsPanel: React.FC<AIInsightsPanelProps> = ({
           <button
             type="button"
             onClick={handleAnalyze}
-            disabled={isAnalyzing || !geminiConfigured}
+            disabled={isAnalyzing || !geminiConfigured || !aiInsightsEnabled}
             className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50"
           >
             <Sparkles className="w-4 h-4" />
@@ -107,6 +117,22 @@ export const AIInsightsPanel: React.FC<AIInsightsPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Feature flag gate: ai_insights_enabled */}
+      {!aiInsightsEnabled && (
+        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-slate-500 shrink-0 mt-0.5" />
+          <div>
+            <h2 className="font-display text-base font-semibold text-slate-900">
+              AI Insights Disabled by Feature Flag
+            </h2>
+            <p className="text-sm text-slate-600 mt-1">
+              The Flagsmith flag <span className="font-mono text-xs">ai_insights_enabled</span> is
+              currently disabled for this visitor. Enable it in Flagsmith to allow Gemini analysis.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Gemini Availability Banner */}
       {!geminiConfigured && (

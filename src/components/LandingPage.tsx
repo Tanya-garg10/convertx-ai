@@ -17,6 +17,7 @@ export type AppRoute =
   | 'analytics'
   | 'insights'
   | 'history'
+  | 'integration'
   | 'settings';
 
 interface LandingPageProps {

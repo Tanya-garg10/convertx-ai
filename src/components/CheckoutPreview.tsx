@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useExperiment, useFlagsmith, useFlagsmithLoading } from '@flagsmith/flagsmith/react';
+import { useExperiment, useFlags, useFlagsmith, useFlagsmithLoading } from '@flagsmith/flagsmith/react';
+import type { IFlagsmithFeature } from '@flagsmith/flagsmith/types';
 import {
   AlertCircle,
   CheckCircle2,
@@ -18,6 +19,12 @@ import {
   parseFlagToAssignment,
   trackFlagsmithProductEvent,
 } from '../lib/flagsmithClient';
+import {
+  FLAG_KEYS,
+  getStoredVisitorTraits,
+  isFeatureFlagEnabled,
+  parseCheckoutUiConfig,
+} from '../lib/flagsConfig';
 import type {
   CheckoutVariant,
   ExperimentEventType,
@@ -56,6 +63,25 @@ export const CheckoutPreview: React.FC<CheckoutPreviewProps> = ({
   const loadingState = useFlagsmithLoading();
   // Official React hook for Flagsmith Experimentation; records $flag_exposure when enrolled
   const experimentFlag = useExperiment(FLAG_KEY);
+
+  // Feature flags + remote config evaluated live by the Flagsmith SDK
+  const featureFlags = useFlags([
+    FLAG_KEYS.CHECKOUT_PREVIEW_ENABLED,
+    FLAG_KEYS.RETURNING_CUSTOMER_BANNER_ENABLED,
+    FLAG_KEYS.CHECKOUT_UI_CONFIG,
+  ]) as unknown as Record<string, IFlagsmithFeature>;
+
+  const checkoutPreviewEnabled = isFeatureFlagEnabled(
+    featureFlags[FLAG_KEYS.CHECKOUT_PREVIEW_ENABLED]
+  );
+  const returningBannerEnabled = isFeatureFlagEnabled(
+    featureFlags[FLAG_KEYS.RETURNING_CUSTOMER_BANNER_ENABLED]
+  );
+  const visitorTraits = getStoredVisitorTraits();
+  const showReturningBanner =
+    returningBannerEnabled && visitorTraits.customer_type === 'returning';
+
+  const uiConfig = parseCheckoutUiConfig(featureFlags[FLAG_KEYS.CHECKOUT_UI_CONFIG]?.value);
 
   // Explicit manual UI inspection choice ONLY when Flagsmith env key is not configured
   const [localPreviewVariant, setLocalPreviewVariant] = useState<CheckoutVariant | null>(null);
@@ -385,8 +411,19 @@ export const CheckoutPreview: React.FC<CheckoutPreviewProps> = ({
         </div>
       )}
 
-      {/* Wait for Flagsmith flag load or explicit UI inspection selection */}
-      {isFlagLoading ? (
+      {/* Feature flag gate: checkout_preview_enabled */}
+      {!checkoutPreviewEnabled ? (
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-10 text-center space-y-3">
+          <AlertCircle className="w-8 h-8 text-slate-400 mx-auto" />
+          <p className="font-display text-lg font-semibold text-slate-900">
+            Checkout Preview Disabled by Feature Flag
+          </p>
+          <p className="text-sm text-slate-600 max-w-md mx-auto">
+            The Flagsmith feature flag <span className="font-mono text-xs">checkout_preview_enabled</span>{' '}
+            currently evaluates to disabled for this visitor. Enable it in Flagsmith to restore access.
+          </p>
+        </div>
+      ) : isFlagLoading ? (
         <div className="bg-white border border-slate-200/90 rounded-2xl p-10 space-y-4">
           <div className="h-5 w-48 bg-slate-100 rounded animate-pulse" />
           <div className="h-10 w-full bg-slate-100 rounded animate-pulse" />
@@ -443,6 +480,18 @@ export const CheckoutPreview: React.FC<CheckoutPreviewProps> = ({
                 {activeVariant === 'standard' ? '6 fields + account' : '3 fields · guest'}
               </span>
             </div>
+
+            {/* Returning customer banner — segment-targeted via Flagsmith traits */}
+            {showReturningBanner && (
+              <div className="mb-5 p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 flex items-center gap-2.5 text-xs text-indigo-900">
+                <UserCheck className="w-4 h-4 shrink-0" />
+                <span>
+                  Welcome back! Flagsmith segment <span className="font-mono">Returning Customers</span>{' '}
+                  matched via <span className="font-mono">customer_type=returning</span> — enjoy priority
+                  guest checkout.
+                </span>
+              </div>
+            )}
 
             {completionState.status === 'completed' ? (
               <div className="py-8 space-y-5">
@@ -755,7 +804,7 @@ export const CheckoutPreview: React.FC<CheckoutPreviewProps> = ({
                     className="px-5 py-3 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <Lock className="w-4 h-4" />
-                    {isSubmitting ? 'Placing Demo Order…' : 'Place Demo Order · ₹2,499'}
+                    {isSubmitting ? 'Placing Demo Order…' : uiConfig.button_label}
                   </button>
 
                   <button
@@ -772,6 +821,16 @@ export const CheckoutPreview: React.FC<CheckoutPreviewProps> = ({
                   <ShieldCheck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   Demo order simulation only. No real payment details are collected or processed.
                 </p>
+                {uiConfig.show_trust_message && uiConfig.checkout_reassurance_text && (
+                  <p className="text-xs text-slate-400">
+                    {uiConfig.checkout_reassurance_text}
+                  </p>
+                )}
+                {uiConfig.support_contact_enabled && (
+                  <p className="text-xs text-slate-400">
+                    Need help? Contact support@convertx.ai — responses within 24h.
+                  </p>
+                )}
               </form>
             )}
           </div>
@@ -823,6 +882,14 @@ export const CheckoutPreview: React.FC<CheckoutPreviewProps> = ({
                   <span>Taxes</span>
                   <span className="text-slate-500">Included</span>
                 </div>
+                {uiConfig.shipping_message && (
+                  <p className="text-xs text-indigo-700 pt-1">{uiConfig.shipping_message}</p>
+                )}
+                {uiConfig.show_delivery_estimate && (
+                  <p className="text-xs text-slate-500">
+                    Estimated delivery: 3–5 business days
+                  </p>
+                )}
               </div>
 
               <div className="pt-4 flex items-center justify-between">

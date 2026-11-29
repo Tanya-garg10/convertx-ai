@@ -1,5 +1,8 @@
 import React from 'react';
+import { useFlags } from '@flagsmith/flagsmith/react';
+import type { IFlagsmithFeature } from '@flagsmith/flagsmith/types';
 import { HelpCircle } from 'lucide-react';
+import { FLAG_KEYS, isFeatureFlagEnabled } from '../lib/flagsConfig';
 import {
   Area,
   AreaChart,
@@ -82,6 +85,15 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
     summary.standard.exposures >= 30 && summary.compact.exposures >= 30
       ? 'Experiment Active — Check Flagsmith Warehouse for Significance'
       : 'Collecting experiment data';
+
+  // advanced_analytics_enabled — gates the advanced funnel/abandonment charts
+  const featureFlags = useFlags([FLAG_KEYS.ADVANCED_ANALYTICS_ENABLED]) as unknown as Record<
+    string,
+    IFlagsmithFeature
+  >;
+  const advancedAnalyticsEnabled = isFeatureFlagEnabled(
+    featureFlags[FLAG_KEYS.ADVANCED_ANALYTICS_ENABLED]
+  );
 
   return (
     <div className="space-y-8">
@@ -370,7 +382,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </div>
           </div>
 
-          {/* 3. Completed vs Abandoned Checkouts */}
+          {/* 3. Completed vs Abandoned Checkouts (advanced_analytics_enabled) */}
+          {advancedAnalyticsEnabled && (
           <div className="bg-white border border-slate-200/90 rounded-2xl p-6">
             <div className="mb-4">
               <h3 className="font-display text-base font-semibold text-slate-900">
@@ -401,8 +414,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               </ResponsiveContainer>
             </div>
           </div>
+          )}
 
-          {/* 4. Variant-Wise Performance */}
+          {/* 4. Variant-Wise Performance (advanced_analytics_enabled) */}
+          {advancedAnalyticsEnabled && (
           <div className="bg-white border border-slate-200/90 rounded-2xl p-6">
             <div className="mb-4">
               <h3 className="font-display text-base font-semibold text-slate-900">
@@ -433,6 +448,16 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               </ResponsiveContainer>
             </div>
           </div>
+          )}
+
+          {!advancedAnalyticsEnabled && (
+            <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-6 flex items-center justify-center text-center">
+              <p className="text-xs text-slate-500 max-w-xs">
+                Advanced analytics charts are disabled by the Flagsmith flag{' '}
+                <span className="font-mono">advanced_analytics_enabled</span>.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>
