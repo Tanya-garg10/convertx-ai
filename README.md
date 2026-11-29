@@ -3,6 +3,9 @@
 > **Turn Every Checkout Into a Conversion Opportunity.**  
 > Built for **Toggle Wars – The Flagsmith Experimentation Hackathon 2026** by WeMakeDevs · **Track 01 – Test Something Real**.
 
+[![Flagsmith](https://img.shields.io/badge/Flagsmith-Experimentation-blue)](https://www.flagsmith.com)
+[![Gemini](https://img.shields.io/badge/Gemini-AI%20Insights-4285F4)](https://ai.google.dev)
+
 ---
 
 ## 1. Introduction
@@ -64,7 +67,7 @@ Browser (React + Vite + Tailwind + Recharts + @flagsmith/flagsmith@^12.4.0)
 ## 8. Installation Instructions
 
 ```bash
-npm install
+bun install   # or: npm install
 ```
 
 ## 9. Environment Variable Setup
@@ -75,7 +78,10 @@ Copy `.env.example` to `.env.local` (or configure in AI Studio **Settings → Se
 VITE_FLAGSMITH_ENVIRONMENT_KEY=your_flagsmith_client_environment_key
 # (NEXT_PUBLIC_FLAGSMITH_ENVIRONMENT_KEY is also accepted by /api/config)
 GEMINI_API_KEY=your_gemini_api_key
+APP_URL=http://localhost:3000
 ```
+
+> `APP_URL` is used for self-referential links and API endpoints; AI Studio injects it automatically at runtime.
 
 > Never commit `.env.local` or Flagsmith Management API tokens. `.gitignore` excludes `.env*` and `data/`.
 
@@ -117,6 +123,7 @@ flagsmith login
 
 ```bash
 npm run dev
+# Type-check only: npm run lint
 ```
 
 Visit `http://localhost:3000`.
@@ -127,3 +134,7 @@ Visit `http://localhost:3000`.
 npm run build
 npm run start
 ```
+
+## 15. Repository
+
+Source: [github.com/Tanya-garg10/convertx-ai](https://github.com/Tanya-garg10/convertx-ai)
